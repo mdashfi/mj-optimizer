@@ -1,1 +1,51 @@
+name: Build MJ Optimizer pack
 
+on:
+  workflow_dispatch:
+    inputs:
+      mc:
+        description: Minecraft version (must match your launcher)
+        default: "1.21.11"
+        required: true
+      extras:
+        description: Also add Logical Zoom + Mod Menu
+        type: boolean
+        default: false
+      c2me:
+        description: Also add C2ME (faster chunk loading, more CPU/RAM)
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Build the .mrpack
+        env:
+          MC: ${{ inputs.mc }}
+          EXTRAS: ${{ inputs.extras }}
+          C2ME: ${{ inputs.c2me }}
+        run: |
+          args=(--mc "$MC" --out "MJ-Optimizer-$MC.mrpack")
+          if [ "$EXTRAS" = "true" ]; then args+=(--extras); fi
+          if [ "$C2ME" = "true" ]; then args+=(--c2me); fi
+          python build_mjoptimizer_mrpack.py "${args[@]}"
+
+      - name: Publish as a release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          MC: ${{ inputs.mc }}
+          RUN: ${{ github.run_number }}
+        run: |
+          gh release create "pack-$MC-build$RUN" "MJ-Optimizer-$MC.mrpack" \
+            --title "MJ Optimizer $MC (build $RUN)" \
+            --notes "Download the .mrpack and import it in your launcher."
