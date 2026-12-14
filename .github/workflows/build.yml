@@ -7,6 +7,10 @@ on:
         description: Minecraft version (must match your launcher)
         default: "1.21.11"
         required: true
+      boost:
+        description: FPS boost preset (low render distance, minimal particles)
+        type: boolean
+        default: false
       extras:
         description: Also add Logical Zoom + Mod Menu
         type: boolean
@@ -29,16 +33,21 @@ jobs:
         with:
           python-version: "3.12"
 
-      - name: Build the .mrpack
+      - name: Build the .mrpack and the manual zip
         env:
           MC: ${{ inputs.mc }}
+          BOOST: ${{ inputs.boost }}
           EXTRAS: ${{ inputs.extras }}
           C2ME: ${{ inputs.c2me }}
         run: |
-          args=(--mc "$MC" --out "MJ-Optimizer-$MC.mrpack")
+          suffix=""
+          args=(--mc "$MC" --zip)
+          if [ "$BOOST" = "true" ]; then args+=(--boost); suffix="-boost"; fi
           if [ "$EXTRAS" = "true" ]; then args+=(--extras); fi
           if [ "$C2ME" = "true" ]; then args+=(--c2me); fi
+          args+=(--out "MJ-Optimizer-$MC$suffix.mrpack")
           python build_mjoptimizer_mrpack.py "${args[@]}"
+          echo "SUFFIX=$suffix" >> "$GITHUB_ENV"
 
       - name: Publish as a release
         env:
@@ -46,6 +55,9 @@ jobs:
           MC: ${{ inputs.mc }}
           RUN: ${{ github.run_number }}
         run: |
-          gh release create "pack-$MC-build$RUN" "MJ-Optimizer-$MC.mrpack" \
-            --title "MJ Optimizer $MC (build $RUN)" \
-            --notes "Download the .mrpack and import it in your launcher."
+          gh release create "pack-$MC$SUFFIX-build$RUN" \
+            "MJ-Optimizer-$MC$SUFFIX.mrpack" \
+            "MJ-Optimizer-$MC$SUFFIX-manual.zip" \
+            --title "MJ Optimizer $MC$SUFFIX (build $RUN)" \
+            --notes "Import the .mrpack in your launcher. If it has no import option, use the -manual.zip (mods + Fabric installer + README)."
+            
